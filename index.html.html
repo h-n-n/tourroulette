@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tourroulette – Crew Live</title>
+<meta name="theme-color" content="#111111"/>
+<style>
+  :root{
+    --ink:#111; --bg:#fffaf0; --card:#ffffff;
+    --rose:#f7a8b8; --amber:#f8d477; --muted:#6b7280; --radius:18px;
+  }
+  *{box-sizing:border-box} html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,sans-serif}
+  .wrap{max-width:960px;margin:0 auto;padding:16px}
+  .header{display:flex;justify-content:space-between;align-items:center;margin:8px 0 12px}
+  .brand{display:flex;align-items:center;gap:.5rem}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--rose)}
+  .title{font-weight:900;font-size:clamp(22px,4vw,34px)}
+  .beta{padding:4px 8px;border-radius:999px;background:#111;color:#fff;font-size:12px;font-weight:700}
+  .card{background:var(--card);border:1px solid #e5e7eb;border-radius:var(--radius);padding:14px;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+  .grid{display:grid;gap:12px} @media(min-width:900px){.grid-2{grid-template-columns:1fr 1fr}}
+  .row{display:flex;gap:8px;align-items:center}
+  input[type=text],input[type=url],input[type=number],select,textarea{
+    width:100%;padding:10px 12px;border-radius:12px;border:1px solid #e5e7eb;outline:none}
+  input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(247,168,184,.35);border-color:#f4c2cf}
+  .btn{border:none;border-radius:14px;padding:10px 16px;font-weight:700;cursor:pointer}
+  .btn-ink{background:#111;color:#fff}
+  .btn-ghost{background:transparent;border:1px solid #d1d5db;color:#111}
+  .btn-rose{background:var(--rose);color:#111} .btn-amber{background:var(--amber);color:#111}
+  .muted{color:var(--muted);font-size:12px}
+  .route{border:1px solid #fce7f3;background:#fff;border-radius:16px;padding:10px}
+  .space{justify-content:space-between}
+  .dice{width:42px;height:42px;border-radius:8px;background:linear-gradient(135deg,var(--rose),var(--amber));display:grid;place-items:center;font-size:22px;transition:transform .4s}
+  .dice.spin{animation:spin .9s linear}@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+  .hidden{display:none}
+  .qr{width:160px;height:160px;border-radius:12px;background:#fff;display:grid;place-items:center;border:1px solid #e5e7eb}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div class="brand"><div class="dot"></div><div class="title">Tourroulette</div></div>
+    <div class="beta">CREW&nbsp;LIVE</div>
+  </div>
+
+  <div class="grid grid-2">
+    <section class="card">
+      <h2>1) Join-Link & CSV-Feed</h2>
+      <p class="muted">
+        Erstelle <b>ein Google Formular</b> mit 2 Pflichtfragen (Multiple Choice):<br>
+        <b>Mood</b> (Perfekt / Müde) & <b>Effort</b> (Berg / Tempo). Optional: Name (Kurzantwort).<br>
+        Verknüpfe es mit einer Google Tabelle und veröffentliche die Tabelle (Datei → Im Web veröffentlichen →
+        Blatt „Antworten“ als <b>CSV</b>).
+      </p>
+      <label>Formular-Link (für QR/Teilen) <input id="formUrl" type="url" placeholder="https://docs.google.com/forms/..."></label>
+      <label>CSV-Link (veröffentlicht) <input id="csvUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?gid=0&single=true&output=csv"></label>
+      <div class="row space" style="margin-top:8px">
+        <button class="btn btn-ghost" id="saveCfg">Speichern</button>
+        <span class="muted">Sicher lokal gespeichert</span>
+      </div>
+      <div class="row" style="margin-top:12px;gap:16px">
+        <div>
+          <div class="muted">Join per QR</div>
+          <div class="qr" id="qrBox">QR</div>
+        </div>
+        <div style="min-width:240px">
+          <div class="muted">oder Link kopieren</div>
+          <div class="row"><input id="shareLink" type="text" readonly><button class="btn btn-rose" id="copyLink">Copy</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2) Live-Stimmung</h2>
+      <div class="row"><div class="dice" id="dice">🎲</div><button class="btn btn-ink" id="rollBtn">Würfeln</button></div>
+      <div id="agg" class="muted"></div>
+      <div id="result" class="hidden" style="margin-top:8px">
+        <h3 style="margin:0">🎯 Gewählt:</h3>
+        <div id="res_name" style="font-weight:900;font-size:22px"></div>
+        <div id="res_meta" class="muted"></div>
+        <div class="row" style="margin-top:6px">
+          <a id="res_link" class="btn btn-rose" href="#" target="_blank" rel="noreferrer">Route öffnen</a>
+          <a id="wa" class="btn btn-amber" href="#" target="_blank" rel="noreferrer">WhatsApp</a>
+        </div>
+      </div>
+      <p class="muted">Die App liest nur aggregierte Antworten aus der CSV – jede Person füllt <b>nur ihr eigenes</b> Formular aus.</p>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:12px">
+    <h2>3) Routen (max. 6)</h2>
+    <p class="muted">Name + Link + km + hm. Vibe automatisch via m/km.</p>
+    <div id="routes" class="grid"></div>
+    <div class="row space" style="margin-top:8px">
+      <button class="btn btn-ghost" id="addRoute">+ Route</button>
+      <span class="muted" id="rc">0/6</span>
+    </div>
+  </section>
+
+  <p class="muted" style="margin-top:10px">
+    Tipp: Für QR ohne Library nutzen wir <code>chart.googleapis.com</code> (reines Bild). CSV wird alle 3&nbsp;s neu geladen.
+  </p>
+</div>
+
+<script>
+(function(){
+  const $=s=>document.querySelector(s);
+  const routesBox=$("#routes"), rc=$("#rc");
+
+  // Local storage cfg
+  const cfg = {
+    get form(){ return localStorage.getItem("tr_formUrl")||""; },
+    set form(v){ localStorage.setItem("tr_formUrl", v||""); },
+    get csv(){ return localStorage.getItem("tr_csvUrl")||""; },
+    set csv(v){ localStorage.setItem("tr_csvUrl", v||""); }
+  };
+
+  $("#formUrl").value = cfg.form;
+  $("#csvUrl").value = cfg.csv;
+  $("#shareLink").value = cfg.form;
+
+  function updateQR(){
+    const url = encodeURIComponent($("#formUrl").value||"https://example.com");
+    $("#qrBox").innerHTML = `<img alt="QR" src="https://chart.googleapis.com/chart?cht=qr&chs=180x180&chl=${url}">`;
+  }
+  updateQR();
+
+  $("#saveCfg").onclick = ()=>{
+    cfg.form = $("#formUrl").value.trim();
+    cfg.csv = $("#csvUrl").value.trim();
+    $("#shareLink").value = cfg.form;
+    updateQR();
+  };
+  $("#copyLink").onclick = ()=>{ $("#shareLink").select(); document.execCommand("copy"); };
+
+  // Routes UI
+  let routes=[
+    {name:"",link:"",km:"",hm:""},
+    {name:"",link:"",km:"",hm:""}
+  ];
+  function vibeFrom(km,hm){const m=km>0?hm/Math.max(1,km):0; if(m>20) return "berg"; if(m<=12) return "tempo"; return "neutral";}
+  function difficulty(km,hm){return km*40+hm*0.8;}
+
+  function renderRoutes(){
+    routesBox.innerHTML="";
+    routes.forEach((r,idx)=>{
+      const km=Number(r.km||0), hm=Number(r.hm||0), m=km>0?hm/Math.max(1,km):0, v=vibeFrom(km,hm);
+      const el=document.createElement("div");
+      el.className="route";
+      el.innerHTML=`
+        <div class="row space"><div class="row"><span class="muted">#${idx+1}</span>
+          <input type="text" placeholder="Name" value="${r.name}"></div>
+          <button class="btn btn-ghost rem">✕</button></div>
+        <div class="grid" style="grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:8px">
+          <input type="url" placeholder="Link (Komoot/Strava)" value="${r.link}">
+          <input type="number" min="0" step="0.1" placeholder="km" value="${r.km}">
+          <input type="number" min="0" step="1" placeholder="hm" value="${r.hm}">
+        </div>
+        <div class="muted" style="margin-top:6px">Vibe: <b>${v.toUpperCase()}</b> • m/km: ${km>0?Math.round(m):"-"}</div>
+      `;
+      const [nameI, remB, linkI, kmI, hmI] = [el.querySelectorAll("input")[0], el.querySelector(".rem"),
+        el.querySelectorAll("input")[1], el.querySelectorAll("input")[2], el.querySelectorAll("input")[3]];
+      nameI.oninput=()=>r.name=nameI.value;
+      linkI.oninput=()=>r.link=linkI.value;
+      kmI.oninput=()=>{r.km=kmI.value; renderRoutes();};
+      hmI.oninput=()=>{r.hm=hmI.value; renderRoutes();};
+      remB.onclick=()=>{routes.splice(idx,1); renderRoutes();};
+      routesBox.appendChild(el);
+    });
+    rc.textContent=`${routes.length}/6`;
+  }
+  renderRoutes();
+  $("#addRoute").onclick=()=>{ if(routes.length<6){routes.push({name:"",link:"",km:"",hm:""}); renderRoutes();} };
+
+  // CSV polling
+  let lastCsv="";
+  async function fetchCSV(){
+    const url = cfg.csv;
+    if(!url) return null;
+    try{
+      const res = await fetch(url + (url.includes("?")?"&":"?") + "_ts=" + Date.now());
+      if(!res.ok) return null;
+      const txt = await res.text();
+      if (txt===lastCsv) return null;
+      lastCsv = txt;
+      const rows = txt.trim().split(/\r?\n/).map(l=>l.split(","));
+      // Try to detect header indices
+      const header = rows.shift()||[];
+      function idxContains(keys){ // find column index containing any of keys
+        const low = header.map(h=>h.toLowerCase());
+        for(let i=0;i<low.length;i++){ if(keys.some(k=>low[i].includes(k))) return i; }
+        return -1;
+      }
+      const iMood = idxContains(["mood","fühl","feel"]);
+      const iEff = idxContains(["effort","anstreng","berg","tempo"]);
+      const iName = idxContains(["name"]);
+      const data = rows.map(r=>({name: iName>=0? r[iName]:"", mood: (iMood>=0?(r[iMood]||"").toLowerCase():""), effort:(iEff>=0?(r[iEff]||"").toLowerCase():"")}));
+      return data;
+    }catch(e){ return null; }
+  }
+
+  function summarize(votes){
+    const n = votes.length;
+    const perf = votes.filter(v=>v.mood.includes("perf")||v.mood.includes("perfect")).length;
+    const mued = n - perf;
+    const berg = votes.filter(v=>v.effort.includes("berg")||v.effort.includes("goat")).length;
+    const tempo = n - berg;
+    $("#agg").textContent = `Votes: ${n} • Fit: ${perf} • Müde: ${mued} • Effort: ${berg} berg / ${tempo} tempo`;
+    return {n, perf, mued, berg, tempo};
+  }
+
+  function filteredPool(summary){
+    const cleaned = routes.filter(r=>(r.name||"").trim());
+    const enriched = cleaned.map(r=>{
+      const km=Number(r.km||0), hm=Number(r.hm||0);
+      const v=vibeFrom(km,hm); const score=difficulty(km,hm);
+      return {...r, _km:km,_hm:hm,_vibe:v,_score:score};
+    });
+    let pool = enriched;
+    if (summary.berg!==summary.tempo){
+      const want = summary.berg>summary.tempo ? "berg" : "tempo";
+      const pref = enriched.filter(r=>r._vibe===want);
+      if (pref.length>0) pool = pref;
+    }
+    if (summary.mued>summary.perf && pool.length>1){
+      const sorted=[...pool].sort((a,b)=>a._score-b._score);
+      const take=Math.max(2, Math.ceil(sorted.length/2));
+      pool = sorted.slice(0,take);
+    }
+    return pool;
+  }
+  function weightedPick(pool, tired){
+    if (pool.length===0) return null;
+    if (pool.length===1) return pool[0];
+    const weights = pool.map(r=>{
+      let w=1; if(tired) w+=1/Math.max(1,(r._score/100)); return Math.max(0.01,w);
+    });
+    const sum = weights.reduce((a,b)=>a+b,0);
+    let t = Math.random()*sum;
+    for(let i=0;i<pool.length;i++){ t-=weights[i]; if(t<=0) return pool[i]; }
+    return pool[pool.length-1];
+  }
+
+  // Roll
+  $("#rollBtn").onclick = async ()=>{
+    const dice=$("#dice"); dice.classList.remove("spin"); void dice.offsetWidth; dice.classList.add("spin");
+    const votes = await fetchCSV() || [];
+    const summary = summarize(votes);
+    if (routes.filter(r=>(r.name||'').trim()).length<2 || summary.n<2){ alert("Mind. 2 Routen & 2 Votes nötig."); return; }
+    const pool = filteredPool(summary);
+    setTimeout(()=>{
+      const pick = weightedPick(pool, summary.mued>summary.perf);
+      if (!pick){ alert("Keine passende Route."); return; }
+      $("#result").classList.remove("hidden");
+      $("#res_name").textContent = pick.name;
+      $("#res_meta").textContent = `${pick._km||0} km • ${pick._hm||0} hm`;
+      if ((pick.link||"").trim()) { $("#res_link").href = pick.link; $("#res_link").classList.remove("hidden"); }
+      else { $("#res_link").classList.add("hidden"); }
+      const text = encodeURIComponent(`🎲 Tourroulette: ${pick.name}\n${pick.link||""}`);
+      $("#wa").href = `https://wa.me/?text=${text}`;
+    }, 950);
+  };
+
+  // Poll CSV every 3s to update headline stats
+  setInterval(async ()=>{
+    const votes = await fetchCSV(); if(!votes) return;
+    summarize(votes);
+  }, 3000);
+
+})();</script>
+</body>
+</html>
